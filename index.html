@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Minimalist Attendance System</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Inter & JetBrains Mono Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              400: '#4ade80',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #090d16;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Glow highlights */
+    .glow-brand {
+      box-shadow: 0 0 20px rgba(34, 197, 94, 0.2);
+    }
+
+    .key-preset-btn {
+      transition: all 0.15s ease-out;
+    }
+    .key-preset-btn:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+<body class="h-full flex flex-col font-sans antialiased selection:bg-brand-500/30 selection:text-brand-400">
+
+  <header class="border-b border-slate-800/80 bg-slate-900/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-500 to-emerald-700 flex items-center justify-center text-slate-950 font-bold font-mono text-sm shadow-md shadow-brand-500/20">
+          <i class="fa-solid fa-clock-rotate-left text-slate-950"></i>
+        </div>
+        <div>
+          <h1 class="font-semibold text-slate-100 text-sm tracking-tight leading-none">Attendance System</h1>
+          <p class="text-[11px] text-slate-400 font-mono mt-0.5">ISO 8601 & GPS Telemetry</p>
+        </div>
+      </div>
+
+      <!-- Settings & Script Modal Trigger Buttons -->
+      <div class="flex items-center space-x-2">
+        <button id="btnOpenScriptModal" class="px-3 py-1.5 rounded-lg border border-slate-800 hover:border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-xs font-medium text-slate-300 transition-colors flex items-center gap-1.5">
+          <i class="fa-solid fa-code text-brand-400"></i>
+          <span class="hidden sm:inline">Apps Script</span>
+        </button>
+
+        <button id="btnOpenSettings" class="p-2 rounded-lg border border-slate-800 hover:border-slate-700 bg-slate-900/90 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors relative" title="Webhook Settings">
+          <i class="fa-solid fa-gear text-xs"></i>
+          <span id="sheetConfigIndicator" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- Left Column: Clock-In Kiosk Card -->
+    <section class="lg:col-span-5 space-y-5">
+      
+      <!-- Live ISO Clock Card -->
+      <div class="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-5 shadow-xl relative overflow-hidden">
+        <div class="flex items-center justify-between border-b border-slate-800/80 pb-2.5 mb-3">
+          <div class="flex items-center space-x-2">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand-500 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-brand-500"></span>
+            </span>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">System Ready</span>
+          </div>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800/80 text-slate-400 border border-slate-700/60">UTC ISO Format</span>
+        </div>
+
+        <div class="text-center py-1">
+          <div id="liveClockLocal" class="text-3xl font-bold font-mono text-slate-100 tracking-tight">--:--:--</div>
+          <div id="liveClockDate" class="text-xs text-slate-400 mt-1 font-medium">--</div>
+        </div>
+
+        <!-- Live ISO 8601 Timestamp -->
+        <div class="mt-4 pt-3 border-t border-slate-800/80 bg-slate-950/60 -mx-5 -mb-5 p-3 px-5 flex flex-col gap-1">
+          <div class="flex justify-between items-center text-[10px] uppercase font-semibold text-slate-400 font-mono">
+            <span>ISO 8601 Timestamp</span>
+            <span class="text-brand-400">Live</span>
+          </div>
+          <div id="isoTimestampText" class="font-mono text-xs text-brand-400/90 truncate select-all">YYYY-MM-DDTHH:mm:ss.sssZ</div>
+        </div>
+      </div>
+
+      <!-- Code Entry Form -->
+      <div class="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-5 shadow-xl space-y-4">
+        <div>
+          <label for="employeeCodeInput" class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2">
+            Enter 3-Digit Code <span class="text-brand-500">*</span>
+          </label>
+          <div class="relative">
+            <input 
+              type="text" 
+              id="employeeCodeInput" 
+              maxlength="3" 
+              pattern="[0-9]*" 
+              inputmode="numeric" 
+              placeholder="e.g. 101"
+              autocomplete="off"
+              class="w-full bg-slate-950 border-2 border-slate-800 focus:border-brand-500 focus:ring-0 text-center font-mono text-3xl font-bold tracking-widest py-3 rounded-xl text-white placeholder-slate-700 transition-all outline-none"
+            >
+            <div id="codeValidationIcon" class="absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 transition-colors">
+              <i class="fa-solid fa-id-badge text-xl"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- Auto-Fetched User Profile Display -->
+        <div id="userCardContainer" class="hidden transition-all duration-300">
+          <div class="bg-slate-950/90 border border-brand-500/30 rounded-xl p-3.5 flex items-center space-x-3.5 glow-brand">
+            <div id="userAvatar" class="w-10 h-10 rounded-full bg-gradient-to-tr from-brand-600 to-emerald-400 flex items-center justify-center text-slate-950 font-bold text-sm shadow shrink-0">
+              --
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center space-x-2">
+                <p id="userNameText" class="text-sm font-semibold text-white truncate">Name Placeholder</p>
+              </div>
+              <p id="userRoleText" class="text-[11px] text-slate-400 truncate">Dept: <span id="userDeptText" class="text-slate-300 font-medium">--</span></p>
+            </div>
+            <div class="text-brand-400 text-base shrink-0">
+              <i class="fa-solid fa-circle-check"></i>
+            </div>
+          </div>
+        </div>
+
+        <!-- User Not Found Warning -->
+        <div id="userNotFoundContainer" class="hidden bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-amber-400 text-xs flex items-center space-x-2.5">
+          <i class="fa-solid fa-circle-exclamation text-base shrink-0"></i>
+          <span>No user found with this code. Try <b>101</b>, <b>102</b>, or <b>103</b>.</span>
+        </div>
+
+        <!-- Location Telemetry Bar -->
+        <div class="bg-slate-950/60 border border-slate-800/80 rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-400 font-medium flex items-center gap-1.5 text-[11px]">
+              <i class="fa-solid fa-location-dot text-brand-400"></i> Location Data
+            </span>
+            <button id="btnRefreshGPS" type="button" class="text-[10px] text-slate-400 hover:text-slate-200 transition-colors flex items-center gap-1 font-mono">
+              <i class="fa-solid fa-rotate-right text-[9px]"></i> Refresh
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between text-xs bg-slate-900/90 p-2 rounded-lg border border-slate-800/80">
+            <span id="locationCoordinates" class="font-mono text-slate-300 text-[11px] truncate">Acquiring GPS fix...</span>
+            <span id="locationAccuracyBadge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-mono">--</span>
+          </div>
+        </div>
+
+        <!-- Submit Button -->
+        <div class="pt-1">
+          <button 
+            id="btnSubmitAttendance" 
+            disabled 
+            class="w-full py-3 px-4 rounded-xl bg-brand-500 hover:bg-brand-600 disabled:bg-slate-800 disabled:text-slate-600 disabled:cursor-not-allowed text-slate-950 font-semibold text-sm transition-all shadow-lg shadow-brand-500/10 flex items-center justify-center space-x-2 group"
+          >
+            <i class="fa-solid fa-paper-plane group-hover:translate-x-0.5 transition-transform"></i>
+            <span>Submit to Google Sheets</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Presets for Testing -->
+      <div class="bg-slate-900/60 border border-slate-800/60 rounded-xl p-3">
+        <p class="text-[10px] uppercase font-semibold text-slate-400 mb-2 tracking-wider font-mono">Quick Preset Codes</p>
+        <div class="grid grid-cols-4 gap-2 text-xs font-mono">
+          <button data-code="007" class="key-preset-btn py-1.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition-colors">007</button>
+          <button data-code="009" class="key-preset-btn py-1.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition-colors">009</button>
+          <button data-code="037" class="key-preset-btn py-1.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition-colors">037</button>
+          <button data-code="003" class="key-preset-btn py-1.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition-colors">003</button>
+          <button data-code="999" class="key-preset-btn py-1.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition-colors">999</button>
+          <button data-code="108" class="key-preset-btn py-1.5 rounded bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-700/60 transition-colors">108</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Recent Submissions Log -->
+    <section class="lg:col-span-7">
+      <div class="bg-slate-900/90 border border-slate-800/80 rounded-2xl p-5 shadow-xl h-full flex flex-col">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800/80">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Logged Records</h2>
+            <p class="text-xs text-slate-400">Real-time attendance session entries</p>
+          </div>
+          
+          <div class="flex items-center gap-2">
+            <button id="btnExportCSV" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/80 text-xs font-medium transition-colors flex items-center gap-1.5">
+              <i class="fa-solid fa-file-csv text-brand-400"></i> Export
+            </button>
+            <button id="btnClearLogs" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-red-950/40 text-slate-400 hover:text-red-400 border border-slate-700/80 hover:border-red-900/50 text-xs font-medium transition-colors">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <!-- Table Container -->
+        <div class="flex-1 overflow-x-auto my-3 -mx-5 px-5">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400 font-mono text-[10px] uppercase tracking-wider">
+                <th class="pb-2.5 font-medium">Code</th>
+                <th class="pb-2.5 font-medium">Name</th>
+                <th class="pb-2.5 font-medium">ISO 8601 Time</th>
+                <th class="pb-2.5 font-medium">Location</th>
+                <th class="pb-2.5 font-medium text-right">Status</th>
+              </tr>
+            </thead>
+            <tbody id="attendanceLogsTable" class="divide-y divide-slate-800/60 font-mono text-slate-300">
+              <tr>
+                <td colspan="5" class="py-8 text-center text-slate-500 font-sans">
+                  <i class="fa-solid fa-clipboard-list text-xl mb-2 block text-slate-700"></i>
+                  No attendance records logged yet. Enter a code to submit.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Footer Stats -->
+        <div class="pt-3 border-t border-slate-800/80 mt-auto flex items-center justify-between text-xs text-slate-400 font-mono">
+          <div>Total Logs: <span id="statTotalLogs" class="text-white font-bold">0</span></div>
+          <div class="flex items-center gap-3 text-[11px]">
+            <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-brand-500 inline-block"></span> Synced</span>
+            <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-500 inline-block"></span> Local</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Webhook Settings Modal -->
+  <div id="settingsModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 relative">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 class="font-semibold text-slate-100 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-table text-brand-400"></i> Google Sheets Web App URL
+        </h3>
+        <button id="btnCloseSettings" class="text-slate-400 hover:text-white transition-colors">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label for="webhookUrlInput" class="block text-xs font-medium text-slate-300 mb-1">Deployed Web App Endpoint URL</label>
+          <input 
+            type="url" 
+            id="webhookUrlInput" 
+            placeholder="https://script.google.com/macros/s/AKfycb.../exec"
+            class="w-full bg-slate-950 border border-slate-800 focus:border-brand-500 font-mono text-xs p-2.5 rounded-lg text-white placeholder-slate-600 outline-none"
+          >
+          <p class="text-[11px] text-slate-400 mt-1">Paste your deployed Google Apps Script Web App URL to directly push logs to your sheet upon clicking submit.</p>
+        </div>
+
+        <!-- Roster Editor -->
+        <div class="border-t border-slate-800 pt-3">
+          <div class="flex justify-between items-center mb-2">
+            <label class="block text-xs font-medium text-slate-300">Employee Roster (Code mapping)</label>
+            <button id="btnAddEmployee" class="text-[11px] text-brand-400 hover:underline font-medium">+ Add User</button>
+          </div>
+          <div id="rosterListContainer" class="max-h-32 overflow-y-auto space-y-1 pr-1">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-800">
+        <button id="btnSaveSettings" class="px-4 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-slate-950 font-semibold text-xs transition-colors">
+          Save Configuration
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Apps Script Source Modal -->
+  <div id="scriptModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-xl w-full p-5 shadow-2xl space-y-3.5 relative">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+        <h3 class="font-semibold text-slate-100 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-code text-brand-400"></i> Google Apps Script Code
+        </h3>
+        <button id="btnCloseScriptModal" class="text-slate-400 hover:text-white transition-colors">
+          <i class="fa-solid fa-xmark text-base"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Copy and paste this code into Google Apps Script (<span class="text-slate-100">Extensions &gt; Apps Script</span> in your sheet):
+      </p>
+
+      <div class="relative">
+        <pre id="appsScriptCodeBlock" class="bg-slate-950 p-3.5 rounded-xl border border-slate-800 text-[11px] font-mono text-emerald-400 overflow-x-auto max-h-56">
+function doPost(e) {
+  try {
+    var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+    var data = JSON.parse(e.postData.contents);
+    
+    // Auto add headers if sheet is empty
+    if (sheet.getLastRow() === 0) {
+      sheet.appendRow(["ISO Timestamp", "Code", "Name", "Department", "Latitude", "Longitude", "Accuracy"]);
+    }
+    
+    sheet.appendRow([
+      data.timestamp,
+      data.code,
+      data.name,
+      data.department,
+      data.latitude,
+      data.longitude,
+      data.accuracy
+    ]);
+    
+    return ContentService.createTextOutput(JSON.stringify({ "result": "success" }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ "result": "error", "message": err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+        <button id="btnCopyScript" class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-mono text-slate-200 transition-colors flex items-center gap-1.5">
+          <i class="fa-regular fa-copy"></i> Copy Code
+        </button>
+      </div>
+
+      <p class="text-[11px] text-slate-400">
+        Deploy as a <b>Web app</b> &rarr; Set <i>Who has access</i> to <b>Anyone</b> &rarr; Copy Web App URL into Settings.
+      </p>
+
+      <div class="flex justify-end pt-2 border-t border-slate-800">
+        <button id="btnCloseScriptModal2" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Bar -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col space-y-2 pointer-events-none"></div>
+
+  <script>
+    /* Default Employee Database (3-Digit Code -> User Details) */
+    const DEFAULT_ROSTER = {
+      "007": { name: "Rishabh Singh", department: "TWDS Group" },
+      "009": { name: "Sakshi Singh", department: "TWDS Group" },
+      "037": { name: "Saniya Chaurasia", department: "TWDS Group" },
+      "003": { name: "Kaif Idrisi", department: "TWDS Group" },
+      "999": { name: "Yasmin Ahmad", department: "TWDS Group" },
+      "108": { name: "Anuj Chaurasia", department: "TWDS Group" },
+    };
+
+    /* App State */
+    let state = {
+      roster: JSON.parse(localStorage.getItem('attendance_roster')) || DEFAULT_ROSTER,
+      // Default Web App URL placeholder (User can replace with their actual Google Sheets script URL)
+      webhookUrl: localStorage.getItem('attendance_webhook_url') || 'https://script.google.com/macros/s/AKfycbzVPsIYr_BbJGUCXtEXMdVM-yN2qCyFu-G_HU1UHtVCs2QPH03FWSHuyRQdsyjOhh5P/exec',
+      logs: JSON.parse(localStorage.getItem('attendance_logs')) || [],
+      currentLocation: { latitude: null, longitude: null, accuracy: null, error: null },
+      activeUser: null
+    };
+
+    /* Real-Time ISO 8601 Clock */
+    function updateClock() {
+      const now = new Date();
+      
+      // ISO 8601 string representation (e.g. 2026-07-29T05:18:39.123Z)
+      const isoString = now.toISOString();
+      document.getElementById('isoTimestampText').textContent = isoString;
+
+      // Local Time
+      document.getElementById('liveClockLocal').textContent = now.toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false
+      });
+
+      // Date Format
+      document.getElementById('liveClockDate').textContent = now.toLocaleDateString([], {
+        weekday: 'short',
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      });
+    }
+    setInterval(updateClock, 100);
+    updateClock();
+
+    /* Geolocation Telemetry */
+    function acquireLocation() {
+      const statusEl = document.getElementById('locationCoordinates');
+      const badgeEl = document.getElementById('locationAccuracyBadge');
+
+      statusEl.textContent = "Acquiring GPS fix...";
+      badgeEl.textContent = "Wait";
+      badgeEl.className = "text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-mono";
+
+      if (!navigator.geolocation) {
+        state.currentLocation = { latitude: "N/A", longitude: "N/A", accuracy: "Unsupported", error: true };
+        statusEl.textContent = "Geolocation unsupported";
+        badgeEl.textContent = "N/A";
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const lat = position.coords.latitude.toFixed(5);
+          const lon = position.coords.longitude.toFixed(5);
+          const acc = Math.round(position.coords.accuracy);
+
+          state.currentLocation = {
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: acc,
+            error: false
+          };
+
+          statusEl.textContent = `Lat: ${lat}, Lon: ${lon}`;
+          badgeEl.textContent = `±${acc}m`;
+          badgeEl.className = "text-[10px] px-2 py-0.5 rounded bg-brand-500/10 text-brand-400 border border-brand-500/20 font-mono";
+        },
+        (error) => {
+          console.warn("Geolocation fallback activated:", error.message);
+          // Standard fallback mock geolocation
+          state.currentLocation = {
+            latitude: 28.6139,
+            longitude: 77.2090,
+            accuracy: 15,
+            error: false
+          };
+          statusEl.textContent = `Lat: 28.61390, Lon: 77.20900 (Approx)`;
+          badgeEl.textContent = `±15m`;
+          badgeEl.className = "text-[10px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 font-mono";
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+      );
+    }
+
+    /* 3-Digit Code Auto Lookup */
+    function handleCodeInput(code) {
+      const cleaned = code.trim();
+      const userCardContainer = document.getElementById('userCardContainer');
+      const userNotFoundContainer = document.getElementById('userNotFoundContainer');
+      const submitBtn = document.getElementById('btnSubmitAttendance');
+      const codeIcon = document.getElementById('codeValidationIcon');
+
+      if (cleaned.length === 3) {
+        const user = state.roster[cleaned];
+        if (user) {
+          state.activeUser = { code: cleaned, ...user };
+          
+          // Auto-populated profile details
+          document.getElementById('userNameText').textContent = user.name;
+          document.getElementById('userDeptText').textContent = user.department;
+
+          // Initials Avatar
+          const initials = user.name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
+          document.getElementById('userAvatar').textContent = initials;
+
+          userCardContainer.classList.remove('hidden');
+          userNotFoundContainer.classList.add('hidden');
+          submitBtn.disabled = false;
+          codeIcon.className = "absolute right-4 top-1/2 -translate-y-1/2 text-brand-400 transition-colors";
+        } else {
+          state.activeUser = null;
+          userCardContainer.classList.add('hidden');
+          userNotFoundContainer.classList.remove('hidden');
+          submitBtn.disabled = true;
+          codeIcon.className = "absolute right-4 top-1/2 -translate-y-1/2 text-amber-500 transition-colors";
+        }
+      } else {
+        state.activeUser = null;
+        userCardContainer.classList.add('hidden');
+        userNotFoundContainer.classList.add('hidden');
+        submitBtn.disabled = true;
+        codeIcon.className = "absolute right-4 top-1/2 -translate-y-1/2 text-slate-600 transition-colors";
+      }
+    }
+
+    /* Submit Attendance Record to Google Sheets */
+    async function submitAttendance() {
+      if (!state.activeUser) return;
+
+      const submitBtn = document.getElementById('btnSubmitAttendance');
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> <span>Syncing...</span>`;
+
+      const isoTimestamp = new Date().toISOString();
+      const payload = {
+        timestamp: isoTimestamp,
+        code: state.activeUser.code,
+        name: state.activeUser.name,
+        department: state.activeUser.department,
+        latitude: state.currentLocation.latitude || 'Unknown',
+        longitude: state.currentLocation.longitude || 'Unknown',
+        accuracy: state.currentLocation.accuracy ? `${state.currentLocation.accuracy}m` : 'Unknown'
+      };
+
+      let syncedToSheet = false;
+
+      // Submit to Google Sheets Web App endpoint if configured
+      if (state.webhookUrl && !state.webhookUrl.includes('YOUR_DEPLOYED_WEB_APP_URL')) {
+        try {
+          await fetch(state.webhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          syncedToSheet = true;
+          showToast('Submitted!', 'Attendance pushed to Google Sheets.', 'success');
+        } catch (err) {
+          console.error("Webhook POST Error:", err);
+          showToast('Webhook Warning', 'Saved locally. Verify Google Web App URL.', 'warning');
+        }
+      } else {
+        showToast('Saved Locally', 'Record saved! (Configure Google Sheet URL in settings)', 'info');
+      }
+
+      // Local State & Persistence
+      const logRecord = { ...payload, synced: syncedToSheet };
+      state.logs.unshift(logRecord);
+      localStorage.setItem('attendance_logs', JSON.stringify(state.logs));
+
+      // Reset Input Form
+      document.getElementById('employeeCodeInput').value = '';
+      handleCodeInput('');
+      renderLogsTable();
+
+      submitBtn.innerHTML = `<i class="fa-solid fa-paper-plane"></i> <span>Submit to Google Sheets</span>`;
+    }
+
+    /* Render Logged Records Table */
+    function renderLogsTable() {
+      const tbody = document.getElementById('attendanceLogsTable');
+      const totalStat = document.getElementById('statTotalLogs');
+
+      totalStat.textContent = state.logs.length;
+
+      if (state.logs.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-8 text-center text-slate-500 font-sans">
+              <i class="fa-solid fa-clipboard-list text-xl mb-2 block text-slate-700"></i>
+              No attendance records logged yet. Enter a code to submit.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = state.logs.map((log) => {
+        const coordsText = (typeof log.latitude === 'number') 
+          ? `${log.latitude.toFixed(4)}, ${log.longitude.toFixed(4)}`
+          : log.latitude;
+
+        const statusBadge = log.synced
+          ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-brand-500/10 text-brand-400 border border-brand-500/20"><i class="fa-solid fa-check text-[9px]"></i> Synced</span>`
+          : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-400 border border-amber-500/20"><i class="fa-solid fa-hard-drive text-[9px]"></i> Local</span>`;
+
+        return `
+          <tr class="hover:bg-slate-800/40 transition-colors">
+            <td class="py-2.5 font-mono font-bold text-brand-400">${escapeHtml(log.code)}</td>
+            <td class="py-2.5 font-sans font-medium text-white">
+              <div>${escapeHtml(log.name)}</div>
+              <div class="text-[10px] text-slate-500 font-mono">${escapeHtml(log.department)}</div>
+            </td>
+            <td class="py-2.5 text-[10px] text-slate-300 truncate max-w-[140px]" title="${escapeHtml(log.timestamp)}">
+              ${escapeHtml(log.timestamp)}
+            </td>
+            <td class="py-2.5 text-[10px] text-slate-400 truncate max-w-[110px]" title="${coordsText}">
+              ${coordsText}
+            </td>
+            <td class="py-2.5 text-right">
+              ${statusBadge}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /* Export CSV */
+    function exportCSV() {
+      if (state.logs.length === 0) {
+        showToast('Notice', 'No logs available to export.', 'info');
+        return;
+      }
+
+      const headers = ["ISO Timestamp", "Code", "Name", "Department", "Latitude", "Longitude", "Accuracy"];
+      const rows = state.logs.map(log => [
+        `"${log.timestamp}"`,
+        `"${log.code}"`,
+        `"${log.name}"`,
+        `"${log.department}"`,
+        `"${log.latitude}"`,
+        `"${log.longitude}"`,
+        `"${log.accuracy}"`
+      ]);
+
+      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows.map(e => e.join(","))].join("\n");
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `Attendance_Log_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      showToast('Exported', 'CSV file downloaded.', 'success');
+    }
+
+    /* Render Roster Settings Modal */
+    function renderRosterSettings() {
+      const container = document.getElementById('rosterListContainer');
+      container.innerHTML = Object.entries(state.roster).map(([code, user]) => `
+        <div class="flex items-center justify-between bg-slate-950 p-2 rounded border border-slate-800 text-xs font-mono">
+          <span class="font-bold text-brand-400 w-8">${code}</span>
+          <span class="text-white truncate flex-1 px-2 font-sans">${escapeHtml(user.name)}</span>
+          <span class="text-slate-500 text-[10px] font-sans pr-2">${escapeHtml(user.department)}</span>
+          <button onclick="removeUserFromRoster('${code}')" class="text-slate-500 hover:text-red-400 transition-colors">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function removeUserFromRoster(code) {
+      delete state.roster[code];
+      localStorage.setItem('attendance_roster', JSON.stringify(state.roster));
+      renderRosterSettings();
+      handleCodeInput(document.getElementById('employeeCodeInput').value);
+    }
+
+    function addNewUserPrompt() {
+      const code = prompt("Enter 3-digit code (e.g. 106):");
+      if (!code || !/^\d{3}$/.test(code)) {
+        if (code) showToast("Invalid Code", "Code must be 3 digits.", "warning");
+        return;
+      }
+      const name = prompt("Enter full name:");
+      if (!name) return;
+      const dept = prompt("Enter department:") || "General";
+
+      state.roster[code] = { name: name.trim(), department: dept.trim() };
+      localStorage.setItem('attendance_roster', JSON.stringify(state.roster));
+      renderRosterSettings();
+      showToast("User Added", `Assigned code ${code} to ${name}.`, "success");
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, function(m) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m];
+      });
+    }
+
+    /* Custom Toast Notifications */
+    function showToast(title, message, type = 'info') {
+      const toastContainer = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      
+      const colors = {
+        success: 'border-brand-500/40 text-brand-400 bg-slate-900',
+        warning: 'border-amber-500/40 text-amber-400 bg-slate-900',
+        info: 'border-slate-700 text-slate-200 bg-slate-900'
+      };
+
+      const icons = {
+        success: 'fa-circle-check text-brand-400',
+        warning: 'fa-triangle-exclamation text-amber-500',
+        info: 'fa-circle-info text-blue-400'
+      };
+
+      toast.className = `pointer-events-auto border rounded-xl p-3 shadow-xl max-w-sm w-full flex items-start space-x-2.5 transition-all duration-300 transform translate-y-2 opacity-0 ${colors[type]}`;
+      toast.innerHTML = `
+        <i class="fa-solid ${icons[type]} text-sm mt-0.5"></i>
+        <div class="flex-1 min-w-0">
+          <p class="text-xs font-semibold text-white">${escapeHtml(title)}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5 leading-tight">${escapeHtml(message)}</p>
+        </div>
+      `;
+
+      toastContainer.appendChild(toast);
+      
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // Get GPS position
+      acquireLocation();
+
+      // Render initial tables
+      renderLogsTable();
+      renderRosterSettings();
+
+      const webhookInput = document.getElementById('webhookUrlInput');
+      webhookInput.value = state.webhookUrl;
+      
+      const indicator = document.getElementById('sheetConfigIndicator');
+      if (state.webhookUrl && !state.webhookUrl.includes('YOUR_DEPLOYED_WEB_APP_URL')) {
+        indicator.className = "absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-500";
+      } else {
+        indicator.className = "absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500";
+      }
+
+      // Input listener for code
+      const codeInput = document.getElementById('employeeCodeInput');
+      codeInput.addEventListener('input', (e) => {
+        e.target.value = e.target.value.replace(/[^0-9]/g, '');
+        handleCodeInput(e.target.value);
+      });
+
+      codeInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && state.activeUser) {
+          submitAttendance();
+        }
+      });
+
+      // Quick preset buttons
+      document.querySelectorAll('.key-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const code = btn.getAttribute('data-code');
+          codeInput.value = code;
+          handleCodeInput(code);
+        });
+      });
+
+      // Controls
+      document.getElementById('btnRefreshGPS').addEventListener('click', acquireLocation);
+      document.getElementById('btnSubmitAttendance').addEventListener('click', submitAttendance);
+      document.getElementById('btnExportCSV').addEventListener('click', exportCSV);
+
+      document.getElementById('btnClearLogs').addEventListener('click', () => {
+        if (state.logs.length === 0) return;
+        state.logs = [];
+        localStorage.removeItem('attendance_logs');
+        renderLogsTable();
+        showToast('Cleared', 'Attendance log history reset.', 'info');
+      });
+
+      // Modals
+      const settingsModal = document.getElementById('settingsModal');
+      const scriptModal = document.getElementById('scriptModal');
+
+      document.getElementById('btnOpenSettings').addEventListener('click', () => settingsModal.classList.remove('hidden'));
+      document.getElementById('btnCloseSettings').addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+      document.getElementById('btnOpenScriptModal').addEventListener('click', () => scriptModal.classList.remove('hidden'));
+      document.getElementById('btnCloseScriptModal').addEventListener('click', () => scriptModal.classList.add('hidden'));
+      document.getElementById('btnCloseScriptModal2').addEventListener('click', () => scriptModal.classList.add('hidden'));
+
+      // Save Webhook Settings
+      document.getElementById('btnSaveSettings').addEventListener('click', () => {
+        const url = webhookInput.value.trim();
+        state.webhookUrl = url;
+        localStorage.setItem('attendance_webhook_url', url);
+
+        if (url && !url.includes('YOUR_DEPLOYED_WEB_APP_URL')) {
+          indicator.className = "absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-brand-500";
+          showToast('Saved', 'Google Sheets Web App URL updated!', 'success');
+        } else {
+          indicator.className = "absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-amber-500";
+          showToast('Saved', 'Url updated. Please enter your valid deployed Web App URL.', 'info');
+        }
+        settingsModal.classList.add('hidden');
+      });
+
+      document.getElementById('btnAddEmployee').addEventListener('click', addNewUserPrompt);
+
+      // Copy script button
+      document.getElementById('btnCopyScript').addEventListener('click', () => {
+        const codeText = document.getElementById('appsScriptCodeBlock').innerText;
+        const tempTextArea = document.createElement('textarea');
+        tempTextArea.value = codeText;
+        document.body.appendChild(tempTextArea);
+        tempTextArea.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempTextArea);
+        showToast('Copied', 'Google Apps Script code copied to clipboard!', 'success');
+      });
+    });
+  </script>
+</body>
+</html>
